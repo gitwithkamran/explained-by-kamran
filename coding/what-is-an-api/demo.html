@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>API demo – Explained by Kamran</title>
+<style>
+  body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#0f1115;color:#e9ecf1;padding:40px 60px}
+  h1{margin:0 0 6px;font-size:34px} .muted{color:#9aa3b2}
+  .row{display:flex;gap:28px;margin-top:26px}
+  .box{background:#181b22;border-radius:14px;padding:22px;flex:1;min-height:120px}
+  .lbl{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#ff9900;margin-bottom:10px}
+  code,pre{font-family:Consolas,monospace;font-size:17px;white-space:pre-wrap;word-break:break-all;color:#bfe0ff;margin:0}
+  button{background:#ff9900;color:#111;border:0;border-radius:10px;font-size:20px;font-weight:700;padding:14px 26px;cursor:pointer;margin-top:24px}
+  .card{display:none;align-items:center;gap:26px;background:linear-gradient(135deg,#1e3a8a,#0ea5e9);border-radius:18px;padding:26px 34px;margin-top:26px}
+  .temp{font-size:72px;font-weight:800}
+  select{font-size:18px;padding:8px;border-radius:8px;margin-left:10px}
+</style></head><body>
+<h1>Calling a real API</h1>
+<div class="muted">Open-Meteo weather API · free · no key needed</div>
+<div style="margin-top:20px">City:
+  <select id="city">
+    <option value="39.47,-0.38">Valencia</option>
+    <option value="40.42,-3.70">Madrid</option>
+    <option value="51.51,-0.13">London</option>
+  </select>
+</div>
+<button id="go">Send request →</button>
+<div class="row">
+  <div class="box"><div class="lbl">1 · Request (what we ask)</div><code id="req">—</code></div>
+  <div class="box"><div class="lbl">2 · Response (JSON the server sends back)</div><pre id="res">—</pre></div>
+</div>
+<div class="card" id="card"><div class="temp" id="t"></div><div><div style="font-size:28px;font-weight:700" id="cname"></div><div id="wind" style="font-size:20px"></div><div class="muted" style="color:#dbeafe" id="time"></div></div></div>
+<script>
+document.getElementById('go').onclick = async () => {
+  const sel = document.getElementById('city'); const [lat, lon] = sel.value.split(',');
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,wind_speed_10m`;
+  document.getElementById('req').textContent = 'GET ' + url;
+  document.getElementById('res').textContent = 'waiting…';
+  const data = await (await fetch(url)).json();
+  document.getElementById('res').textContent = JSON.stringify({current: data.current, current_units: data.current_units}, null, 2);
+  document.getElementById('t').textContent = Math.round(data.current.temperature_2m) + '°C';
+  document.getElementById('cname').textContent = sel.options[sel.selectedIndex].text;
+  document.getElementById('wind').textContent = 'Wind ' + data.current.wind_speed_10m + ' km/h';
+  document.getElementById('time').textContent = 'Live data · ' + data.current.time;
+  document.getElementById('card').style.display = 'flex';
+};
+</script></body></html>
