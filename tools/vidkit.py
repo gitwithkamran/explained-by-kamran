@@ -149,3 +149,64 @@ def thumbnail_pro(path, theme, hook, accent_word, badge, visual_png=None):
     d.rounded_rectangle([60, y + 25, 60 + bw + 50, y + 105], 20, fill=t["acc2"]); d.text((85, y + 37), badge, font=bf, fill=t["bg"])
     d.text((60, 46), "EXPLAINED BY KAMRAN", font=font(30, True), fill=t["acc"])
     im.save(path, quality=95)
+
+# ---------------------------------------------------------------- v2: animated, 1080p
+VW, VH, FPS = 1920, 1080, 30
+
+def _has_audio(p):
+    return bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", p],
+                               capture_output=True, text=True).stdout.strip())
+
+def build2(segments, out_name, scenes_file="scenes.py", raw_glob="raw/*.webm", music=None, voice=VOICE):
+    """segments: {kind:'manim', scene:'S1Title', key:'s1', en, es} | {kind:'clip', src:(start,end), zoom:1.0-1.15, en, es}."""
+    os.makedirs("build", exist_ok=True)
+    raws = sorted(glob.glob(raw_glob), key=os.path.getmtime); raw = raws[-1] if raws else None
+    # 1) voice for every segment, durations for the animations
+    durs = {}
+    for i, s in enumerate(segments):
+        a = f"build/a{i}.mp3"; asyncio.run(edge_tts.Communicate(s["en"], voice, rate="+2%").save(a))
+        s["_ad"] = _dur(a) + 0.7
+        if s["kind"] == "manim": durs[s["key"]] = s["_ad"]
+    json.dump(durs, open("build/durations.json", "w"))
+    stem = os.path.splitext(os.path.basename(scenes_file))[0]
+    parts, srt_es, t_cursor = [], [], 0.0
+    for i, s in enumerate(segments):
+        a, ad, v = f"build/a{i}.mp3", s["_ad"], f"build/v{i}.mp4"
+        fade = f"fade=t=in:st=0:d=0.25,fade=t=out:st={ad - 0.25:.2f}:d=0.25"
+        if s["kind"] == "manim":
+            subprocess.run(["manim", "-r", f"{VW},{VH}", "--fps", str(FPS), "--disable_caching", "-v", "WARNING", "-o", s["key"], scenes_file, s["scene"]], check=True)
+            src = f"media/videos/{stem}/{VH}p{FPS}/{s['key']}.mp4"
+            vf = f"tpad=stop_mode=clone:stop_duration=5,trim=duration={ad:.3f},setpts=PTS-STARTPTS,{fade},format=yuv420p"
+            if _has_audio(src):
+                fc = f"[0:v]{vf}[v];[0:a]apad[s];[1:a]apad[n];[s][n]amix=inputs=2:duration=longest:normalize=0,atrim=duration={ad:.3f}[a]"
+            else:
+                fc = f"[0:v]{vf}[v];[1:a]apad,atrim=duration={ad:.3f}[a]"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-i", a, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+                            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-ar", "44100", v], check=True)
+        else:
+            st, en = s["src"]; clip = en - st; f = ad / clip; z = s.get("zoom", 1.08)
+            n = int(ad * FPS)
+            zoom = (f"zoompan=z='1+({z}-1)*min(on/{n},1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={VW}x{VH}:fps={FPS}")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{st}", "-t", f"{clip}", "-i", raw, "-i", a,
+                            "-filter_complex", f"[0:v]setpts={f:.4f}*PTS,fps={FPS},scale={VW}:{VH},{zoom},{fade},format=yuv420p[v];[1:a]apad,atrim=duration={ad:.3f}[a]",
+                            "-map", "[v]", "-map", "[a]", "-t", f"{ad:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-ar", "44100", v], check=True)
+        ch = _chunks(s["es"]); step = (ad - 0.7) / len(ch)
+        for k, c in enumerate(ch): srt_es.append((t_cursor + k * step, t_cursor + (k + 1) * step, c))
+        t_cursor += ad; parts.append(v); print(i, s["kind"], round(ad, 1), "s")
+    open("build/list.txt", "w").write("".join(f"file '{os.path.basename(p)}'\n" for p in parts))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "build/list.txt", "-c", "copy", "build/joined.mp4"], check=True)
+    if music:   # background music ducked under the voice
+        fc = ("[1:a]volume=0.22,aloop=loop=-1:size=2e9[m];[m][0:a]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[md];"
+              "[0:a][md]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "build/joined.mp4", "-i", music, "-filter_complex", fc,
+                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", out_name + ".mp4"], check=True)
+    else:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "build/joined.mp4", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+                        "-c:a", "aac", "-b:a", "192k", out_name + ".mp4"], check=True)
+    with open(f"{out_name}.es.srt", "w", encoding="utf-8") as fh:
+        for n, (a0, a1, txt) in enumerate(srt_es, 1): fh.write(f"{n}\n{_ts(a0)} --> {_ts(a1)}\n{txt}\n\n")
+    precise_srt(out_name + ".mp4", out_name + ".en.srt")
+    starts, t = [], 0.0
+    for p in parts: starts.append(round(t, 1)); t += _dur(p)
+    json.dump(starts, open("build/segment_starts.json", "w"))
+    print("TOTAL", round(_dur(out_name + ".mp4"), 1), "s ->", out_name + ".mp4")
