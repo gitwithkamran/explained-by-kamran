@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Python Playground – Explained by Kamran</title>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<style>
+  body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#0b1120;color:#e2e8f0;padding:26px 40px}
+  h1{margin:0;font-size:26px} .muted{color:#94a3b8;font-size:14px}
+  .wrap{display:flex;gap:22px;margin-top:16px}
+  .pane{flex:1;background:#111a2e;border-radius:14px;padding:16px;display:flex;flex-direction:column}
+  .lbl{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#22c55e;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  textarea{flex:1;min-height:300px;background:#0b1120;color:#e2e8f0;border:1px solid #1e293b;border-radius:10px;padding:14px;
+    font:19px/1.55 Consolas,monospace;resize:none;outline:none;tab-size:4}
+  pre{flex:1;min-height:300px;margin:0;background:#0b1120;border:1px solid #1e293b;border-radius:10px;padding:14px;font:19px/1.55 Consolas,monospace;color:#7dd3fc;white-space:pre-wrap}
+  button{background:#22c55e;color:#0b1120;border:0;border-radius:9px;font-size:17px;font-weight:700;padding:9px 20px;cursor:pointer}
+  #status{font-size:13px;color:#94a3b8}
+</style></head><body>
+<h1>🐍 Python Playground</h1>
+<div class="muted">Real Python running in your browser (Pyodide) · nothing to install · Explained by Kamran</div>
+<div class="wrap">
+  <div class="pane"><div class="lbl">Your code <button id="run">▶ Run</button></div><textarea id="code" spellcheck="false"></textarea></div>
+  <div class="pane"><div class="lbl">Output <span id="status">loading Python…</span></div><pre id="out"></pre></div>
+</div>
+<script>
+let py;
+(async () => { py = await loadPyodide(); document.getElementById('status').textContent = 'Python ' + py.version + ' ready'; window.pyReady = true; })();
+document.getElementById('code').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '    '); } });
+document.getElementById('run').onclick = async () => {
+  const out = document.getElementById('out'); out.textContent = '';
+  py.setStdout({ batched: s => out.textContent += s + '\n' });
+  try { await py.runPythonAsync(document.getElementById('code').value); }
+  catch (e) { out.textContent += String(e).split('\n').slice(-2).join('\n'); }
+  window.lastOutput = out.textContent;
+};
+</script></body></html>

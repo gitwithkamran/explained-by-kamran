@@ -130,12 +130,15 @@ def thumbnail_pro(path, theme, hook, accent_word, badge, visual_png=None):
     g.ellipse([W * 0.45, -200, W + 300, H + 200], fill=t["acc"]); glow = glow.filter(ImageFilter.GaussianBlur(160))
     im = Image.blend(im, glow, 0.45); d = ImageDraw.Draw(im)
     if visual_png:
-        v = Image.open(visual_png).convert("RGB"); v.thumbnail((700, 460))
+        v = Image.open(visual_png).convert("RGB"); v.thumbnail((600, 420))
         frame = Image.new("RGBA", (v.width + 16, v.height + 16), t["acc"] + (255,)); frame.paste(v, (8, 8))
         frame = frame.rotate(-6, expand=True, fillcolor=(0, 0, 0, 0), resample=Image.BICUBIC)
         im.paste(frame, (W - frame.width + 40, (H - frame.height) // 2 + 30), frame)
     y = 120
-    f = font(132, True)
+    size = 132
+    while size > 70 and max(d.textlength(l, font=font(size, True)) for l in hook.split("\n")) > 620:
+        size -= 6
+    f = font(size, True)
     for word_line in hook.split("\n"):
         x = 60
         for wd in word_line.split(" "):
@@ -144,7 +147,7 @@ def thumbnail_pro(path, theme, hook, accent_word, badge, visual_png=None):
             for dx, dy in ((-4, 0), (4, 0), (0, -4), (0, 4), (-3, -3), (3, 3)):
                 d.text((x + dx, y + dy), wd, font=f, fill=t["bg"])
             d.text((x, y), wd, font=f, fill=col); x += d.textlength(wd + " ", font=f)
-        y += 150
+        y += int(size * 1.14)
     bf = font(44, True); bw = d.textlength(badge, font=bf)
     d.rounded_rectangle([60, y + 25, 60 + bw + 50, y + 105], 20, fill=t["acc2"]); d.text((85, y + 37), badge, font=bf, fill=t["bg"])
     d.text((60, 46), "EXPLAINED BY KAMRAN", font=font(30, True), fill=t["acc"])
