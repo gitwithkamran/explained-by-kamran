@@ -10,7 +10,7 @@ Every video on the channel has its **code, demo files and the animation source**
 | Playlist | Video | Code |
 |---|---|---|
 | Coding Explained | [What is an API?](https://youtu.be/DWiAjoahQpY) | [coding/what-is-an-api](coding/what-is-an-api) |
-| Coding Explained | Python in 10 Minutes | [coding/python-in-10-minutes](coding/python-in-10-minutes) |
+| Coding Explained | [Python in 10 Minutes](https://youtu.be/a6EZcIQlJL0) | [coding/python-in-10-minutes](coding/python-in-10-minutes) |
 
 More videos are coming in these playlists: AI, Excel, Coding, Money, Selling online, Career.
 

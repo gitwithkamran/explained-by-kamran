@@ -2,7 +2,7 @@
 
 ![thumbnail](thumbnail.png)
 
-📺 **Watch the video:** *(link added after publishing)*. Playlist **Coding Explained** on [@ExplainedByKamran](https://www.youtube.com/@ExplainedByKamran)
+📺 **Watch the video:** https://youtu.be/a6EZcIQlJL0. Playlist **Coding Explained** on [@ExplainedByKamran](https://www.youtube.com/@ExplainedByKamran)
 
 ## ▶️ Practise with nothing to install
 1. Download [`playground.html`](playground.html) and open it in Chrome or Edge. Real Python (via [Pyodide](https://pyodide.org)) runs inside your browser.
