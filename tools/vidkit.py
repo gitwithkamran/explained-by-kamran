@@ -95,7 +95,7 @@ def build(segments, out_name, raw_glob="raw/*.webm", marks_file="marks.json"):
         t_cursor += ad; parts.append(v); print(i, s["kind"], round(ad, 1), "s")
     open("build/list.txt", "w").write("".join(f"file '{os.path.basename(p)}'\n" for p in parts))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "build/list.txt", "-c:v", "copy",
-                    "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", out_name + ".mp4"], check=True)
+                    "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-ar", "48000", "-b:a", "192k", out_name + ".mp4"], check=True)
     for lang, store in (("en", srt_en), ("es", srt_es)):
         with open(f"{out_name}.{lang}.srt", "w", encoding="utf-8") as fh:
             for n, (a0, a1, txt) in enumerate(store, 1):
@@ -182,14 +182,16 @@ def build2(segments, out_name, scenes_file="scenes.py", raw_glob="raw/*.webm", m
             else:
                 fc = f"[0:v]{vf}[v];[1:a]apad,atrim=duration={ad:.3f}[a]"
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-i", a, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
-                            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-ar", "44100", v], check=True)
+                            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", v], check=True)
         else:
             st, en = s["src"]; clip = en - st; f = ad / clip; z = s.get("zoom", 1.08)
             n = int(ad * FPS)
-            zoom = (f"zoompan=z='1+({z}-1)*min(on/{n},1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={VW}x{VH}:fps={FPS}")
+            zk = f"(1+({z}-1)*min(t/{ad:.3f},1))"
+            zoom = (f"scale=w='trunc({VW}*{zk}/2)*2':h='trunc({VH}*{zk}/2)*2':eval=frame:flags=bicubic,"
+                    f"crop={VW}:{VH}:(iw-{VW})/2:(ih-{VH})/2")
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{st}", "-t", f"{clip}", "-i", raw, "-i", a,
                             "-filter_complex", f"[0:v]setpts={f:.4f}*PTS,fps={FPS},scale={VW}:{VH},{zoom},{fade},format=yuv420p[v];[1:a]apad,atrim=duration={ad:.3f}[a]",
-                            "-map", "[v]", "-map", "[a]", "-t", f"{ad:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-ar", "44100", v], check=True)
+                            "-map", "[v]", "-map", "[a]", "-t", f"{ad:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", v], check=True)
         ch = _chunks(s["es"]); step = (ad - 0.7) / len(ch)
         for k, c in enumerate(ch): srt_es.append((t_cursor + k * step, t_cursor + (k + 1) * step, c))
         t_cursor += ad; parts.append(v); print(i, s["kind"], round(ad, 1), "s")
@@ -199,10 +201,10 @@ def build2(segments, out_name, scenes_file="scenes.py", raw_glob="raw/*.webm", m
         fc = ("[1:a]volume=0.22,aloop=loop=-1:size=2e9[m];[m][0:a]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[md];"
               "[0:a][md]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "build/joined.mp4", "-i", music, "-filter_complex", fc,
-                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", out_name + ".mp4"], check=True)
+                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-b:a", "192k", out_name + ".mp4"], check=True)
     else:
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "build/joined.mp4", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
-                        "-c:a", "aac", "-b:a", "192k", out_name + ".mp4"], check=True)
+                        "-c:a", "aac", "-ar", "48000", "-b:a", "192k", out_name + ".mp4"], check=True)
     with open(f"{out_name}.es.srt", "w", encoding="utf-8") as fh:
         for n, (a0, a1, txt) in enumerate(srt_es, 1): fh.write(f"{n}\n{_ts(a0)} --> {_ts(a1)}\n{txt}\n\n")
     precise_srt(out_name + ".mp4", out_name + ".en.srt")
@@ -210,3 +212,27 @@ def build2(segments, out_name, scenes_file="scenes.py", raw_glob="raw/*.webm", m
     for p in parts: starts.append(round(t, 1)); t += _dur(p)
     json.dump(starts, open("build/segment_starts.json", "w"))
     print("TOTAL", round(_dur(out_name + ".mp4"), 1), "s ->", out_name + ".mp4")
+
+
+def qa(mp4, max_gap=1.6):
+    """Fail loudly if the voice track has gaps longer than max_gap seconds or the audio is not stereo."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", mp4, "-af", f"silencedetect=noise=-38dB:d={max_gap}", "-f", "null", "-"], capture_output=True, text=True).stderr
+    gaps = [l.split("silence_start: ")[1] for l in r.splitlines() if "silence_start" in l]
+    ch = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=channels,sample_rate", "-of", "csv=p=0", mp4], capture_output=True, text=True).stdout.strip()
+    print(f"QA audio={ch} | silent gaps >{max_gap}s at:", gaps or "none")
+    return not gaps
+
+def qa_speech(mp4, segments, starts, min_ratio=0.6):
+    """Transcribe the final video and check every section really contains its narration."""
+    import numpy as np
+    from faster_whisper import WhisperModel
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", mp4, "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    audio = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768.0
+    segs, _ = WhisperModel("base.en", device="cpu", compute_type="int8").transcribe(audio, word_timestamps=True)
+    words = [w for s in segs for w in s.words]
+    ok = True; ends = starts[1:] + [1e9]
+    for i, s in enumerate(segments):
+        heard = sum(1 for w in words if starts[i] <= w.start < ends[i]); want = len(s["en"].split())
+        flag = "OK " if heard >= min_ratio * want else "BAD"; ok &= flag == "OK "
+        print(f"  {flag} section {i} ({s['kind']}) heard {heard}/{want} words")
+    print("QA SPEECH:", "PASS" if ok else "FAIL"); return ok

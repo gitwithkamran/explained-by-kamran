@@ -70,24 +70,30 @@ class S2Waiter(Scene):
 class S3Anatomy(Scene):
     def construct(self):
         badge(self)
-        head = Text("Anatomy of an API call", font=FONT, weight=BOLD, font_size=48, color=WHITE_).to_edge(UP, buff=1.1)
+        head = Text("Anatomy of an API call", font=FONT, weight=BOLD, font_size=50, color=WHITE_).to_edge(UP, buff=1.0)
         self.play(FadeIn(head, shift=DOWN * 0.3), run_time=0.7)
-        parts = [("GET", ORANGE, "Method: give me data"),
-                 ("api.open-meteo.com/v1/forecast", BLUE, "URL: the address of the service"),
-                 ("?latitude=39.47&longitude=-0.38", GREEN, "Parameters: the details of your order")]
-        texts = [Text(p, font="Consolas", font_size=30, color=c) for p, c, _ in parts]
-        line = VGroup(*texts).arrange(RIGHT, buff=0.15).scale_to_fit_width(12.5).shift(UP * 0.9)
-        for t, (_, c, lbl) in zip(texts, parts):
-            br = Brace(t, DOWN, color=c); lab = Text(lbl, font=FONT, font_size=22, color=c).next_to(br, DOWN, buff=0.1)
-            if lab.width > 4.2: lab.scale_to_fit_width(4.2)
-            sfx(self,"click",-8); self.play(Write(t), run_time=0.9); self.play(GrowFromCenter(br), FadeIn(lab), run_time=0.7)
-        arrow = Arrow(UP * 0.2 + DOWN * 1.2, DOWN * 1.9, color=GREY, buff=0)
-        resp = Code(code_string='{ "temperature_2m": <live value>, "wind_speed_10m": <live value> }', language="json",
-                    background="rectangle", add_line_numbers=False, formatter_style="monokai").scale(0.8).to_edge(DOWN, buff=0.5)
-        rl = Text("Response: JSON, data with names", font=FONT, font_size=24, color=WHITE_).next_to(resp, UP, buff=0.15)
-        sfx(self,"whoosh"); self.play(FadeIn(rl), FadeIn(resp, shift=UP * 0.4), run_time=1.0)
-        self.play(Circumscribe(resp, color=GREEN), run_time=1.2)
-        fill(self, "s3", 9.0)
+        rows = [("1", "GET", ORANGE, "Method", "give me data"),
+                ("2", "api.open-meteo.com/v1/forecast", BLUE, "URL", "the address of the service"),
+                ("3", "?latitude=39.47&longitude=-0.38", GREEN, "Parameters", "the details of your order"),
+                ("4", '{ "temperature_2m": 9 }', "#facc15", "Response", "JSON: data with names")]
+        y = 1.3
+        for num, code, col, name, desc in rows:
+            circle = Circle(radius=0.32, color=col, fill_opacity=1).move_to([-6.2, y, 0])
+            n = Text(num, font=FONT, weight=BOLD, font_size=28, color="#0b1120").move_to(circle)
+            c = Text(code, font="Consolas", font_size=30, color=col)
+            if c.width > 7.6: c.scale_to_fit_width(7.6)
+            c.next_to(circle, RIGHT, buff=0.35)
+            lab = VGroup(Text(name, font=FONT, weight=BOLD, font_size=30, color=WHITE_),
+                         Text(desc, font=FONT, font_size=24, color=GREY)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+            lab.next_to([2.5, y, 0], RIGHT, buff=0)
+            sfx(self, "click", -8)
+            self.play(GrowFromCenter(VGroup(circle, n)), run_time=0.35)
+            self.play(AddTextLetterByLetter(c), run_time=0.9)
+            self.play(FadeIn(lab, shift=LEFT * 0.4), run_time=0.45)
+            y -= 1.25
+        note = Text("(9 °C was the live value in Valencia when we recorded)", font=FONT, font_size=20, color=GREY).to_edge(DOWN, buff=0.35)
+        sfx(self, "ding", -8); self.play(FadeIn(note), run_time=0.6)
+        fill(self, "s3", 9.6)
 
 class S4Everyday(Scene):
     def construct(self):
