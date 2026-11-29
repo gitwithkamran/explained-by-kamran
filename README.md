@@ -9,7 +9,7 @@ Every video on the channel has its **code, demo files and the animation source**
 
 | Playlist | Video | Code |
 |---|---|---|
-| Coding Explained | What is an API? | [coding/what-is-an-api](coding/what-is-an-api) |
+| Coding Explained | [What is an API?](https://youtu.be/DWiAjoahQpY) | [coding/what-is-an-api](coding/what-is-an-api) |
 
 More videos are coming in these playlists: AI, Excel, Coding, Money, Selling online, Career.
 

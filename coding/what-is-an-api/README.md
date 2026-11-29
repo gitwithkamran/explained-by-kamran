@@ -2,7 +2,7 @@
 
 ![thumbnail](thumbnail.png)
 
-📺 **Watch the video:** *(link added after upload)*. Part of the playlist **Coding Explained** on [@ExplainedByKamran](https://www.youtube.com/@ExplainedByKamran)
+📺 **Watch the video:** https://youtu.be/DWiAjoahQpY. Part of the playlist **Coding Explained** on [@ExplainedByKamran](https://www.youtube.com/@ExplainedByKamran)
 
 ## ▶️ Try it in 10 seconds
 Download [`demo.html`](demo.html) and open it in your browser. Pick a city and press **Send request**. You'll see:
